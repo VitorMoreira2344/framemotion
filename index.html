@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrameMotion</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app" class="empty">
+  <header id="topbar">
+    <div class="brand"><span class="logo">▞</span> FrameMotion</div>
+    <div class="group">
+      <button id="btnNew" title="Novo projeto em branco">Novo</button>
+      <label class="btn" title="Importar GIF, WebM, MOV ou imagens (Ctrl+O)">Importar
+        <input type="file" id="fileInput" accept=".gif,.webm,.mov,.mp4,.m4v,.png,.webp,.jpg,.jpeg,image/*,video/*" multiple hidden>
+      </label>
+      </div>
+    <div class="group needs-project">
+      <button id="btnExport" class="primary" title="Exportar (Ctrl+E)">Exportar</button>
+    </div>
+    <div class="group needs-project">
+      <button id="btnUndo" class="icon" title="Desfazer (Ctrl+Z)">↶</button>
+      <button id="btnRedo" class="icon" title="Refazer (Ctrl+Y)">↷</button>
+    </div>
+    <div class="group bg" title="Fundo só para visualizar. Não vai para o arquivo exportado">
+      <span class="glabel">Fundo</span>
+      <button id="bgChecker" class="tog" title="Fundo xadrez (X)">▦ Xadrez</button>
+      <label id="bgColorWrap" class="tog colorbtn" title="Fundo de cor sólida"><i></i>Cor<input type="color" id="bgColor"></label>
+      <div class="presets" id="bgPresets"></div>
+    </div>
+    <div class="group needs-project">
+      <button id="btnOnion" class="tog" title="Onion skin: mostra frames vizinhos apagadinhos (O)">◐ Onion skin</button>
+      <button id="btnOnionCfg" class="icon" title="Configurar onion skin">⚙</button>
+    </div>
+    <div class="group zoom needs-project">
+      <button id="zoomOut" class="icon" title="Diminuir zoom (-)">−</button>
+      <span id="zoomLabel">100%</span>
+      <button id="zoomIn" class="icon" title="Aumentar zoom (+)">+</button>
+      <button id="zoomFit" title="Ajustar à tela (0)">Ajustar</button>
+    </div>
+    <div class="spacer"></div>
+    <span id="saveStatus"></span>
+    <button id="btnHelp" class="icon" title="Atalhos e dicas">?</button>
+  </header>
+
+  <main>
+    <nav id="toolbar"></nav>
+    <section id="stageWrap">
+      <canvas id="stage" tabindex="0"></canvas>
+      <div id="loupe"><canvas width="132" height="132"></canvas><div class="lrow"><span class="sw"></span><span class="lbl"></span></div></div>
+      <div id="emptyState">
+        <div class="es-box">
+          <div class="es-icon">▞</div>
+          <h1>Arraste um GIF, WebM ou MOV aqui</h1>
+          <p>O vídeo é separado frame por frame para você desenhar, consertar e adicionar formas.</p>
+          <div class="es-btns">
+            <button class="primary big" id="esImport">Escolher arquivo</button>
+            <button class="big" id="esNew">Começar em branco</button>
+          </div>
+          <p class="muted small">Dica: vídeos com fundo transparente devem ser <b>WebM (VP9)</b>. MP4 não guarda transparência.</p>
+        </div>
+      </div>
+      <div id="dropOverlay">Solte para importar</div>
+    </section>
+    <aside id="panel">
+      <div class="card" id="colorCard"></div>
+      <div class="card" id="toolOptions"></div>
+      <div class="card" id="shapeProps" hidden></div>
+      <div class="card" id="layersCard">
+        <div class="card-h">Camadas
+          <span class="hbtns">
+            <button class="icon" id="lyAdd" title="Nova camada de desenho">＋</button>
+            <button class="icon" id="lyDup" title="Duplicar camada">⧉</button>
+            <button class="icon" id="lyUp" title="Subir camada">▲</button>
+            <button class="icon" id="lyDown" title="Descer camada">▼</button>
+            <button class="icon" id="lyDel" title="Excluir camada">🗑</button>
+          </span>
+        </div>
+        <div id="layerList"></div>
+        <div id="layerOpacity"></div>
+        <p class="hint">Arraste as camadas para mudar a ordem. O que está mais embaixo na lista fica atrás do vídeo e também vai para o arquivo final.</p>
+      </div>
+    </aside>
+  </main>
+
+  <footer id="timeline">
+    <div class="tl-controls">
+      <div class="group">
+        <button class="icon" id="btnFirst" title="Primeiro frame (Home)">⏮</button>
+        <button class="icon" id="btnPrev" title="Frame anterior (←)">◀</button>
+        <button class="icon play" id="btnPlay" title="Play / pause (Enter)">▶</button>
+        <button class="icon" id="btnNext" title="Próximo frame (→)">▶</button>
+        <button class="icon" id="btnLast" title="Último frame (End)">⏭</button>
+        <span id="frameLabel">0 / 0</span>
+      </div>
+      <div class="group">
+        <label class="mini" title="Velocidade para todos os frames">FPS <input type="number" id="fpsInput" min="0.1" max="100" step="1"></label>
+        <label class="mini" title="Duração dos frames selecionados">Duração <input type="number" id="delayInput" min="10" max="10000" step="1"> ms</label>
+        <select id="speedSel" title="Velocidade da prévia (não muda a exportação)">
+          <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+        </select>
+      </div>
+      <div class="group">
+        <button class="tog" id="btnLoop" title="Repetir ao terminar">🔁 Loop</button>
+        <button class="tog pp" id="btnPingPong" title="Loop ida e volta: no fim o vídeo toca de trás para frente, sem corte seco. Vale para o play e para a exportação">↔ Ida e volta</button>
+        <button id="btnBake" title="Cria de verdade os frames da volta para você editar cada um">Tornar permanente</button>
+      </div>
+      <div class="spacer"></div>
+      <div class="group">
+        <button id="btnAddFrame" title="Inserir frame vazio depois do atual">＋ Vazio</button>
+        <button id="btnDupFrame" title="Duplicar frames selecionados (Ctrl+D)">⧉ Duplicar</button>
+        <button class="icon" id="btnMoveL" title="Mover frame para a esquerda">⇠</button>
+        <button class="icon" id="btnMoveR" title="Mover frame para a direita">⇢</button>
+        <button id="btnReverse" title="Inverter a ordem dos frames (ou só dos selecionados)">⇄ Inverter</button>
+        <button class="danger" id="btnDelFrame" title="Excluir frames selecionados (Shift+Delete)">🗑</button>
+      </div>
+    </div>
+    <div id="frames"></div>
+  </footer>
+</div>
+
+<div id="onionPop" class="popover" hidden></div>
+
+<div id="modal" hidden>
+  <div class="mbox">
+    <div class="mhead"><span id="modalTitle"></span><button class="icon" onclick="finishModal(null)">×</button></div>
+    <div id="modalBody"></div>
+    <div id="modalFoot"></div>
+  </div>
+</div>
+
+<div id="busy" hidden>
+  <div class="mbox busybox">
+    <div id="busyText"></div>
+    <div class="bar"><div id="busyBar"></div></div>
+    <div id="busySub" class="muted"></div>
+    <button id="busyCancel" hidden>Cancelar</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="js/codecs.js"></script>
+<script src="js/core.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/io.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
