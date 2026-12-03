@@ -44,6 +44,7 @@
   $('#busyCancel').onclick = () => { if (busyCancel) busyCancel(); hideBusy(); toast('Cancelado'); };
 
   // layers
+  $('#lyKey').onclick = () => { if (!S.frames.length) return; if (isNarrow()) setPanelOpen(false); removeBgDialog(); };
   $('#lyAdd').onclick = () => S.frames.length && addDrawLayer();
   $('#lyDup').onclick = () => duplicateLayer(activeLayer());
   $('#lyDel').onclick = () => { const L = activeLayer(); if (L) deleteLayer(L); };

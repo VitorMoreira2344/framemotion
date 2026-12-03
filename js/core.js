@@ -385,6 +385,11 @@ function applyHist(e, which) {
   if (e.kind === 'bitmap') {
     e.canvas.getContext('2d').putImageData(e[which], e.x, e.y);
     markBitmap(e.layerId, e.frameId);
+  } else if (e.kind === 'swap') {
+    // whole-canvas replacement on many frames (e.g. background removal): swap the canvas objects back
+    const L = S.layers.find(l => l.id === e.layerId);
+    if (L) for (const it of e.items) { L.bitmaps.set(it.frameId, it[which]); markBitmap(e.layerId, it.frameId); }
+    touch();
   } else { restore(e[which]); touch(); }
 }
 function undo() {

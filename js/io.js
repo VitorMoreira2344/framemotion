@@ -201,8 +201,10 @@ async function importMedia(file) {
       if (i % 8 === 0) { setBusyProgress(i / dec.frames.length); await tick(); }
     }
     hideBusy();
+    const opaque = !hasTransparency(frames.map(f => f.canvas));
     installFrames(frames, frames[0].canvas.width, frames[0].canvas.height, file.name.replace(/\.[^.]+$/, ''), opts.mode);
     toast(`${frames.length} frames importados do GIF`);
+    if (opaque) offerRemoveBg(file.name);
     return;
   }
   // video
@@ -228,11 +230,10 @@ async function importMedia(file) {
     const frames = await extractVideo(probe, opts);
     hideBusy();
     if (!frames.length) { toast('Nenhum frame extraído'); return; }
-    if (!hasTransparency(frames.map(f => f.canvas))) {
-      toast(/\.(mp4|m4v)$/i.test(file.name) ? 'Atenção: MP4 não tem transparência, o fundo veio junto' : 'Atenção: este vídeo não parece ter fundo transparente', 6000);
-    }
+    const opaque = !hasTransparency(frames.map(f => f.canvas));
     installFrames(frames, frames[0].canvas.width, frames[0].canvas.height, file.name.replace(/\.[^.]+$/, ''), opts.mode);
     toast(`${frames.length} frames extraídos do vídeo`);
+    if (opaque) offerRemoveBg(file.name);
   } catch (err) { hideBusy(); if (!probe.cancelled) toast('Erro ao extrair frames: ' + err.message); }
   finally { probe.dispose(); }
 }
