@@ -2,7 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#191a20">
 <title>FrameMotion</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -62,8 +63,15 @@
         </div>
       </div>
       <div id="dropOverlay">Solte para importar</div>
+      <div id="stageFab" class="mobile-only">
+        <button class="icon" id="fabUndo" title="Desfazer">↶</button>
+        <button class="icon" id="fabRedo" title="Refazer">↷</button>
+        <button id="fabPanel" title="Cores, opções da ferramenta, forma e camadas">☰ Painel</button>
+      </div>
     </section>
+    <div id="panelBackdrop"></div>
     <aside id="panel">
+      <div class="panel-h mobile-only">Painel <button class="icon" id="btnPanelClose" title="Fechar">×</button></div>
       <div class="card" id="colorCard"></div>
       <div class="card" id="toolOptions"></div>
       <div class="card" id="shapeProps" hidden></div>

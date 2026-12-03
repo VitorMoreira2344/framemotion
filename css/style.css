@@ -31,7 +31,9 @@ input[type=range] { accent-color: var(--accent); }
 .warn { color: var(--warn); }
 kbd { background: var(--bg3); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px; font-size: 12px; font-family: inherit; white-space: nowrap; }
 
-#app { display: grid; grid-template-rows: auto 1fr auto; height: 100vh; }
+#app { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: 100vh; height: 100dvh; }
+body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mobile-only, #panelBackdrop { display: none; }
 
 /* top bar */
 #topbar { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: var(--bg1); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -194,6 +196,102 @@ table.keys td:first-child { width: 42%; }
 #busyCancel { align-self: flex-end; }
 #toast { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%) translateY(20px); background: #2c3040; border: 1px solid var(--bg4); color: #fff; padding: 9px 16px; border-radius: 9px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 60; box-shadow: 0 8px 30px rgba(0,0,0,.45); max-width: 80vw; text-align: center; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ---------------- tablets ---------------- */
+@media (max-width: 1100px) and (min-width: 761px) {
+  main { grid-template-columns: 50px 1fr 260px; }
+  .presets { display: none; }
+}
+
+/* ---------------- phones (portrait, or landscape = short screen) ---------------- */
+@media (max-width: 760px), (max-height: 500px) {
+  html, body { font-size: 14px; }
+  .mobile-only { display: flex; }
+
+  /* top bar: one row that scrolls sideways */
+  #topbar { flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top)); scrollbar-width: none; }
+  #topbar::-webkit-scrollbar { display: none; }
+  #topbar .group { flex: none; }
+  .brand { font-size: 0; margin-right: 0; }
+  .brand .logo { font-size: 20px; }
+  .glabel, #saveStatus, #topbar .spacer, #zoomFit { display: none; }
+  #topbar .group:has(#btnUndo) { display: none; } /* undo/redo float over the canvas instead */
+  /* canvas on top, tools in a horizontal strip below it */
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; position: relative; }
+  #toolbar, #timeline, #topbar { min-width: 0; }
+  #stageWrap { grid-row: 1; }
+  #toolbar { grid-row: 2; flex-direction: row; justify-content: flex-start; padding: 4px 6px; border-right: none; border-top: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  #toolbar::-webkit-scrollbar { display: none; }
+  #toolbar .tool { flex: none; width: 42px; height: 42px; }
+  .tsep { width: 1px; height: 26px; margin: 0 3px; flex: none; }
+
+  #stageFab { position: absolute; top: 8px; right: 8px; gap: 6px; z-index: 6; }
+  #stageFab button { height: 40px; background: rgba(33,35,43,.92); backdrop-filter: blur(4px); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #stageFab .icon { min-width: 40px; font-size: 18px; }
+  #fabPanel.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .empty #stageFab { display: none; }
+
+  /* side panel becomes a drawer */
+  #panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 90vw); z-index: 35; border-left: 1px solid var(--line);
+    transform: translateX(102%); transition: transform .22s ease; box-shadow: -12px 0 40px rgba(0,0,0,.5);
+    padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .panel-open #panel { transform: none; }
+  .panel-open #panelBackdrop { display: block; position: fixed; inset: 0; background: rgba(5,6,9,.45); z-index: 34; }
+  .panel-h { align-items: center; justify-content: space-between; font-weight: 700; font-size: 15px; padding: 2px 2px 4px; flex: none; }
+  #panel .card { flex: none; }
+
+  /* timeline */
+  .tl-controls { flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding: 5px 8px; scrollbar-width: none; }
+  .tl-controls::-webkit-scrollbar { display: none; }
+  .tl-controls .group, .tl-controls .mini { flex: none; }
+  #frames { height: 88px; padding: 6px 8px 8px; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #toast { bottom: 190px; }
+
+  /* empty state */
+  .es-box { padding: 26px 18px; }
+  .es-box h1 { font-size: 19px; }
+  .es-btns { flex-direction: column; }
+
+  /* dialogs */
+  .mbox { width: 100vw; max-height: 92dvh; border-radius: 14px 14px 0 0; align-self: flex-end; }
+  #modal, #busy { align-items: flex-end; }
+  .busybox { border-radius: 14px; align-self: center; width: 92vw; }
+  #busy { align-items: center; }
+  .form-grid { grid-template-columns: 1fr; }
+  #modalFoot { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  #modalFoot button { flex: 1; justify-content: center; padding: 10px; }
+  .popover { left: 8px !important; right: 8px; width: auto; }
+}
+
+/* landscape phones: tools back in a column on the left so the canvas keeps its height */
+@media (max-height: 500px) {
+  main { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  #toolbar { grid-row: 1; grid-column: 1; flex-direction: column; overflow-y: auto; overflow-x: hidden; border-top: none; border-right: 1px solid var(--line); padding: 4px; }
+  #stageWrap { grid-row: 1; grid-column: 2; }
+  .tsep { width: 26px; height: 1px; margin: 3px 0; }
+  #toolbar .tool { width: 38px; height: 38px; min-height: 0; }
+  #frames { height: 76px; padding-top: 4px; padding-bottom: 4px; }
+  .tl-controls { padding: 3px 8px; }
+  #topbar { padding: 4px 8px; }
+  #toast { bottom: 130px; }
+  .es-box { padding: 14px; } .es-icon { font-size: 30px; } .es-box h1 { margin: 6px 0; }
+  .es-btns { flex-direction: row; margin: 10px 0; }
+}
+
+/* touch screens: bigger targets */
+@media (pointer: coarse) {
+  button, .btn { min-height: 34px; }
+  button.icon { min-width: 36px; }
+  .seg button { min-height: 30px; padding: 4px 10px; }
+  .recent .rc { width: 28px; height: 28px; min-height: 0; }
+  .presets .pre { width: 24px; height: 24px; min-height: 0; }
+  .licon { min-height: 30px; min-width: 30px; }
+  .hbtns button { min-width: 32px; }
+  input[type=range] { height: 26px; }
+  input[type=number], input[type=text], select { padding: 6px 8px; font-size: 16px; } /* 16px stops iOS from zooming in */
+  .num input { font-size: 14px; }
+  #toolbar .tool { width: 42px; height: 42px; }
+}
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 5px; border: 2px solid var(--bg1); }

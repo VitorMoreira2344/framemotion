@@ -49,7 +49,17 @@ function setSaveStatus(s) {
   el.dataset.s = s;
   el.textContent = { pending: 'Alterações não salvas', saving: 'Salvando…', saved: 'Salvo no navegador ✓', error: 'Erro ao salvar' }[s] || '';
 }
-function updateUndoButtons() { $('#btnUndo').disabled = !Hist.undo.length; $('#btnRedo').disabled = !Hist.redo.length; }
+function updateUndoButtons() {
+  $('#btnUndo').disabled = $('#fabUndo').disabled = !Hist.undo.length;
+  $('#btnRedo').disabled = $('#fabRedo').disabled = !Hist.redo.length;
+}
+/* mobile: the side panel is a drawer */
+const MOBILE_MQ = '(max-width: 760px), (max-height: 500px)';
+const isNarrow = () => window.matchMedia(MOBILE_MQ).matches;
+function setPanelOpen(open) {
+  $('#app').classList.toggle('panel-open', open);
+  $('#fabPanel').classList.toggle('on', open);
+}
 function updateZoomLabel() { $('#zoomLabel').textContent = Math.round(V.zoom * 100) + '%'; }
 
 /* ---------------- settings persistence ---------------- */
@@ -161,6 +171,7 @@ function colorField(hex, onChange, title = 'cor') {
       pickTarget = { restoreTool: prev, apply: (hx_) => { const v = hexToRgba(hx_); picker.value = rgbaToHex(v).slice(0, 7); alpha.value = v.a; paint(); onChange(cur(), true); } };
       T.tool = 'picker'; $$('#toolbar .tool').forEach(b => b.classList.toggle('active', b.dataset.tool === 'picker'));
       stage.style.cursor = 'crosshair'; toast('Clique no desenho para copiar a cor (' + title + ')');
+      if (isNarrow()) setPanelOpen(false); // the drawer would cover the canvas
     }
   });
   return h('div', { class: 'cfield' }, sw, h('div', { class: 'cfield-r' }, h('div', { class: 'cfield-top' }, text, dropper), alpha));
@@ -412,7 +423,7 @@ function selectedIdx() {
   return S.frames.map((f, i) => ids.has(f.id) ? i : -1).filter(i => i >= 0);
 }
 function thumbSize() {
-  const hgt = 54; let w = Math.round(hgt * S.width / Math.max(1, S.height));
+  const hgt = window.matchMedia('(max-height: 500px)').matches ? 38 : 54; let w = Math.round(hgt * S.width / Math.max(1, S.height));
   w = clamp(w, 30, 110); return [w, Math.round(w * S.height / Math.max(1, S.width))];
 }
 function rebuildTimeline(force) {

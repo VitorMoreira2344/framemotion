@@ -17,6 +17,15 @@
   $('#fileInput').onchange = (e) => { const f = e.target.files; if (f && f.length) handleFiles(f); e.target.value = ''; };
   $('#btnExport').onclick = exportDialog;
   $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
+  $('#fabUndo').onclick = undo; $('#fabRedo').onclick = redo;
+  $('#fabPanel').onclick = () => setPanelOpen(!$('#app').classList.contains('panel-open'));
+  $('#btnPanelClose').onclick = () => setPanelOpen(false);
+  $('#panelBackdrop').onclick = () => setPanelOpen(false);
+  window.matchMedia(MOBILE_MQ).addEventListener('change', (e) => { if (!e.matches) setPanelOpen(false); requestRender(); });
+  // phone rotated (portrait <-> landscape): smaller thumbnails and refit the canvas to its new shape
+  window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
+    setTimeout(() => { if (S.frames.length) { rebuildTimeline(true); fitView(); } }, 150);
+  });
   $('#bgChecker').onclick = () => { V.bgChecker = !V.bgChecker; updateTopbar(); updateTimeline(); requestRender(); saveSettings(); };
   $('#bgColor').addEventListener('input', (e) => { V.bgColor = e.target.value; V.bgChecker = false; updateTopbar(); updateTimeline(); requestRender(); saveSettings(); });
   $('#bgColor').addEventListener('click', () => { if (V.bgChecker) { V.bgChecker = false; updateTopbar(); updateTimeline(); requestRender(); saveSettings(); } });

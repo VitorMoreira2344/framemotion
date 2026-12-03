@@ -8,6 +8,9 @@ let lastStrokeEnd = null; // for shift-click straight lines
 let pointerPos = null;    // last screen position over stage {x,y}
 let pickTarget = null;    // {apply(hex), restoreTool} when picking for a specific field
 let strokeBuffer = null;
+const touches = new Map(); // active touch pointers on the stage: id -> {x, y}
+let pinch = null;          // two-finger zoom/pan gesture
+let lastPointerType = 'mouse';
 
 /* ---------- pressure / points ---------- */
 function evPoint(e) {
@@ -179,6 +182,13 @@ function endStroke() {
   markBitmap(st.L.id, st.f.id);
 }
 
+// discard the stroke in progress (a second finger touched down: it's a gesture, not a drawing)
+function abortStroke() {
+  const st = stroke; if (!st) return;
+  if (st.timer) clearInterval(st.timer);
+  stroke = null; live = null; requestRender();
+}
+
 /* ---------- fill bucket ---------- */
 function doFill(p) {
   const L = activeLayer();
@@ -268,7 +278,7 @@ function doPick(p) {
 
 function updateLoupe(screen) {
   const el = document.getElementById('loupe');
-  const show = screen && (T.tool === 'picker' || pickTarget) && S.frames.length && !drag;
+  const show = screen && (T.tool === 'picker' || pickTarget) && S.frames.length && (!drag || drag.kind === 'pick');
   if (!show) { el.style.display = 'none'; return; }
   const p = toProject(screen.x, screen.y);
   const x0 = Math.floor(p.x), y0 = Math.floor(p.y);
@@ -276,7 +286,13 @@ function updateLoupe(screen) {
   el.style.display = 'block';
   const rect = stage.getBoundingClientRect();
   let lx = screen.x + 22, ly = screen.y + 22;
-  if (lx + 140 > rect.width) lx = screen.x - 152; if (ly + 160 > rect.height) ly = screen.y - 172;
+  if (lastPointerType === 'touch') {
+    // the finger covers the pixel: show the loupe above it
+    lx = clamp(screen.x - 70, 4, rect.width - 144); ly = screen.y - 200;
+    if (ly < 4) ly = screen.y + 60;
+  } else {
+    if (lx + 140 > rect.width) lx = screen.x - 152; if (ly + 160 > rect.height) ly = screen.y - 172;
+  }
   el.style.left = lx + 'px'; el.style.top = ly + 'px';
   const cv = el.querySelector('canvas'); const N = 11, cell = 12; const cx = cv.getContext('2d');
   cx.clearRect(0, 0, cv.width, cv.height);
@@ -324,12 +340,16 @@ function handleAt(screen) {
   const s = shapeProps(L, curFrame().id); if (!s) return null;
   const hw = Math.abs(s.w) / 2, hh = Math.abs(s.h) / 2;
   const rotOff = 26 / V.zoom;
+  const tol = lastPointerType === 'touch' ? 18 : 8; // fingers are less precise than a mouse
   const rp = toScreen(...Object.values(localToWorld(0, -hh - rotOff, s)));
-  if (Math.hypot(rp.x - screen.x, rp.y - screen.y) < 9) return { kind: 'rotate' };
+  if (Math.hypot(rp.x - screen.x, rp.y - screen.y) < tol + 1) return { kind: 'rotate' };
+  let best = null, bestD = Infinity;
   for (const [hx_, hy_] of HANDLES) {
     const w = localToWorld(hx_ * hw, hy_ * hh, s); const sp = toScreen(w.x, w.y);
-    if (Math.abs(sp.x - screen.x) < 8 && Math.abs(sp.y - screen.y) < 8) return { kind: 'resize', hx: hx_, hy: hy_ };
+    const dx = Math.abs(sp.x - screen.x), dy = Math.abs(sp.y - screen.y);
+    if (dx < tol && dy < tol && dx + dy < bestD) { bestD = dx + dy; best = { kind: 'resize', hx: hx_, hy: hy_ }; }
   }
+  if (best) return best;
   return null;
 }
 
@@ -392,10 +412,37 @@ function stageCursor() {
   return 'none';
 }
 
+function startPinch() {
+  const [a, b] = [...touches.values()];
+  const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  pinch = { d0: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), c0: c, z0: V.zoom, px: V.panX, py: V.panY };
+}
+function movePinch() {
+  const pts = [...touches.values()]; if (pts.length < 2) return;
+  const [a, b] = pts;
+  const c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const nz = clamp(pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d0, 0.02, 64);
+  // keep the project point that was under the initial midpoint under the current midpoint
+  const qx = (pinch.c0.x - pinch.px) / pinch.z0, qy = (pinch.c0.y - pinch.py) / pinch.z0;
+  V.zoom = nz; V.panX = c.x - qx * nz; V.panY = c.y - qy * nz;
+  requestRender(); if (typeof updateZoomLabel === 'function') updateZoomLabel();
+}
+
 function onPointerDown(e) {
   if (!S.frames.length) return;
+  lastPointerType = e.pointerType || 'mouse';
   stage.focus();
   const r = stage.getBoundingClientRect(); const screen = { x: e.clientX - r.left, y: e.clientY - r.top };
+  if (e.pointerType === 'touch') {
+    touches.set(e.pointerId, screen);
+    if (touches.size === 2) {
+      // second finger: turn whatever started into a pinch (zoom + pan)
+      if (stroke) abortStroke();
+      if (drag) { if (drag.kind !== 'pan' && drag.kind !== 'create' && drag.kind !== 'pick') commitChange(); drag = null; }
+      updateLoupe(null); startPinch(); pointerPos = null; requestRender(); return;
+    }
+    if (touches.size > 2 || pinch) return;
+  }
   if (P.playing) togglePlay(false);
   if (e.button === 1 || (e.button === 0 && (spaceDown || T.tool === 'hand'))) {
     drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, px: V.panX, py: V.panY };
@@ -403,6 +450,10 @@ function onPointerDown(e) {
   }
   if (e.button !== 0) return;
   const p = evPoint(e);
+  if ((pickTarget || T.tool === 'picker') && e.pointerType === 'touch') {
+    // touch: drag the loupe around and pick when the finger lifts
+    drag = { kind: 'pick', last: p }; stage.setPointerCapture(e.pointerId); updateLoupe(screen); return;
+  }
   if (pickTarget || T.tool === 'picker' || (e.altKey && (BRUSH_TOOLS.includes(T.tool) || T.tool === 'fill'))) { doPick(p); updateLoupe(screen); return; }
   const t = T.tool;
   if (BRUSH_TOOLS.includes(t) || t === 'eraser') {
@@ -436,11 +487,16 @@ function onPointerDown(e) {
 function onPointerMove(e) {
   const r = stage.getBoundingClientRect();
   pointerPos = { x: e.clientX - r.left, y: e.clientY - r.top };
+  if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+    touches.set(e.pointerId, pointerPos);
+    if (pinch) { pointerPos = null; movePinch(); return; }
+  }
   if (stroke) { if (e.pointerId === stroke.pointerId) moveStroke(e); return; }
   if (!drag) { updateLoupe(pointerPos); updateHoverCursor(); requestRender(); return; }
   const p = evPoint(e);
   switch (drag.kind) {
     case 'pan': V.panX = drag.px + e.clientX - drag.sx; V.panY = drag.py + e.clientY - drag.sy; requestRender(); break;
+    case 'pick': drag.last = p; updateLoupe(pointerPos); break;
     case 'create': {
       let dx = p.x - drag.p0.x, dy = p.y - drag.p0.y;
       if (Math.abs(dx) + Math.abs(dy) * V.zoom > 2) drag.moved = true;
@@ -483,10 +539,15 @@ function onPointerMove(e) {
 }
 
 function onPointerUp(e) {
+  if (e.pointerType === 'touch') {
+    touches.delete(e.pointerId);
+    if (pinch) { if (!touches.size) pinch = null; return; } // wait until every finger has lifted
+  }
   if (stroke && e.pointerId === stroke.pointerId) { endStroke(); return; }
   if (!drag) return;
   const d = drag; drag = null;
   if (d.kind === 'pan') { stage.style.cursor = stageCursor(); return; }
+  if (d.kind === 'pick') { updateLoupe(null); if (e.type !== 'pointercancel') doPick(d.last); return; }
   if (d.kind === 'create') {
     let shape = d.preview;
     if (!d.moved || !shape) shape = defaultShape(T.shapeType, d.p0.x, d.p0.y, Math.max(8, Math.round(Math.min(S.width, S.height) / 4)), Math.max(8, Math.round(Math.min(S.width, S.height) / 4)));
@@ -505,7 +566,8 @@ function onPointerUp(e) {
 
 function cancelInteraction() {
   if (stroke) endStroke();
-  if (drag) { if (drag.kind !== 'pan' && drag.kind !== 'create') commitChange(); drag = null; requestRender(); }
+  if (drag) { if (drag.kind !== 'pan' && drag.kind !== 'create' && drag.kind !== 'pick') commitChange(); drag = null; requestRender(); }
+  touches.clear(); pinch = null;
 }
 
 function updateHoverCursor() {
